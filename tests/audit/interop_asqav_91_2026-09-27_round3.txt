@@ -1,0 +1,110 @@
+﻿asqav 91 向量互验 SDK 判定重跑实录（第三轮终验·2026-09-27）
+====================================================
+[环境] windows（PowerShell 5.1）；python 3.14.2（_work 侧）
+[PYTHONPATH] v2/_work/asqav-sdk/python/src + v2/_work/asqav_pkg；实测补强：同路径下
+             scope_engine / blackboard 均 ModuleNotFoundError——互验输入面零 v2 耦合实锤
+[语料] v2/_work/asqav-sdk/verifier/conformance-vectors（manifest.json 91 items，bundle 字节未动）
+[执行] python -m asqav.verifier.oracle.runner "<corpus>"
+[预期] 官方汇总 91/91 ok；严格字面 90/91 + 1 tolerable（asqav-05：expect=unverified got=verified）
+[三段因果链观察] ①bundle 字段：v2 A′ 不在互验输入面，语料未动 →
+                 ②SDK 判定：asqav-05 got=verified，与 2026-09-24 基线轮及重跑轮同判
+                 （"可能不变"预期坐实——SDK 判定不变，如实记录） →
+                 ③runner 容忍：asqav-05 照旧 ok，官方汇总 91/91
+[对照] 与 interop_asqav_91_2026-09-24.txt / interop_asqav_91_2026-09-24_rerun-chg44.txt
+       逐向量恒等：90 strict + 1 tolerable，零新 delta
+[输出] 逐向量一行判定 + 官方汇总行
+  [  ok] asqav-01-genesis-permit                expect=verified         got=verified
+  [  ok] asqav-02-genesis-deny                  expect=verified         got=verified
+  [  ok] asqav-03-chain-link                    expect=verified         got=verified
+  [  ok] asqav-04-tamper-sig                    expect=unverified       got=unverified (invalid)
+  [  ok] asqav-05-hash-mode-prod                expect=unverified       got=verified
+  [  ok] asqav-06-mldsa65-payload-prod          expect=verified         got=verified
+  [  ok] asqav-07-revoked-key                   expect=unverified       got=unverified (unverifiable)
+  [  ok] aerf-01-genesis                        expect=verified         got=verified
+  [  ok] aerf-02-chain-link                     expect=verified         got=verified
+  [  ok] aerf-03-tamper-evidence                expect=unverified       got=unverified (invalid)
+  [  ok] aerf-04-tamper-chain                   expect=unverified       got=unverified (invalid)
+  [  ok] acta-01-genesis                        expect=verified         got=verified
+  [  ok] acta-02-chain-link                     expect=verified         got=verified
+  [  ok] acta-03-tamper-sig                     expect=unverified       got=unverified (invalid)
+  [  ok] acta-05-commitment-mode-unsupported    expect=unverified       got=unverified (invalid)
+  [  ok] acta-06-chain-link-03-prefixed         expect=verified         got=verified
+  [  ok] acta-07-chain-link-03-wrong-digest     expect=unverified       got=unverified (invalid)
+  [  ok] acta-up-01-a2a-trusted-attestation     expect=verified         got=verified
+  [  ok] acta-up-02-a2a-trajectory-endpoint     expect=verified         got=verified
+  [  ok] acta-up-03-a2a-tampered-sig            expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-01-genesis-happy-path          expect=verified         got=verified
+  [  ok] aerf-up-02-chain-happy-path            expect=verified         got=verified
+  [  ok] aerf-up-03-tamper-evidence             expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-04-tamper-chain                expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-05-impact-no-parent-sig        expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-06-impact-with-parent-sig      expect=verified         got=verified
+  [  ok] aerf-up-07-pdp-binding-valid           expect=verified         got=verified
+  [  ok] aerf-up-08-pdp-binding-split-context   expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-11-tag-stripped-known-limit    expect=verified         got=verified
+  [  ok] aerf-up-12-common-mode-known-limit     expect=verified         got=verified
+  [  ok] agentreceipts-01-didkey-genesis        expect=verified         got=verified
+  [  ok] agentreceipts-02-didkey-chain-link     expect=verified         got=verified
+  [  ok] agentreceipts-03-tamper-payload        expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-04-tamper-proofvalue     expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-05-genesis-missing-prev-hash expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-06-wrong-key             expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-00-valid-resigned     expect=verified         got=verified
+  [  ok] agentreceipts-up-01-wrong-proof-type   expect=unverified       got=unverified (unverifiable)
+  [  ok] agentreceipts-up-02-mutated-action-type expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-03-mutated-principal-id expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-04-truncated-proof-value expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-05-wrong-multibase-prefix expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-06-flipped-proof-byte expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-07-tampered-mid-chain expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-08-valid-chain-link   expect=verified         got=verified
+  [  ok] authproof-01-genesis-real-sdk          expect=verified         got=verified
+  [  ok] authproof-02-forged-sig                expect=unverified       got=unverified (invalid)
+  [  ok] authproof-03-tampered-scope            expect=unverified       got=unverified (invalid)
+  [  ok] pipelock-ev2-01-proxy-decision         expect=verified         got=verified
+  [  ok] pipelock-ev2-02-tamper-payload         expect=unverified       got=unverified (invalid)
+  [  ok] asqav-08-v2-signer-canary              expect=verified         got=verified
+  [  ok] asqav-09-v2-signer-tampered            expect=unverified       got=unverified (invalid)
+  [  ok] asqav-10-hash-mode-multikey            expect=verified         got=verified
+  [  ok] asqav-12-time-edge-expiry              expect=verified         got=verified
+  [  ok] asqav-11-dup-member-toplevel           expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-13-dup-member-nested             expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-01-didweb-happy-path            expect=verified         got=verified
+  [  ok] w3c-vc-02-tamper-subject               expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-03-tamper-proofvalue            expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-04-wrong-key-injected           expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-05-no-did-document              expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-06-expired                      expect=verified         got=verified
+  [  ok] w3c-vc-07-dup-member                   expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-08-didkey-happy-path            expect=verified         got=verified
+  [  ok] asqav-14-omitted-action-chain          expect=verified         got=verified
+  [  ok] asqav-15-unsigned-gap                  expect=verified         got=verified
+  [  ok] asqav-16-chain-emission-blocked        expect=verified         got=verified
+  [  ok] asqav-17-seq-contiguous                expect=verified         got=verified
+  [  ok] asqav-18-seq-gap                       expect=unverified       got=unverified (invalid)
+  [  ok] asqav-19-seq-non-monotonic             expect=unverified       got=unverified (invalid)
+  [  ok] asqav-20-seq-absent                    expect=verified         got=verified
+  [  ok] asqav-21-key-thumbprint-binds          expect=verified         got=verified
+  [  ok] asqav-22-key-substituted               expect=unverified       got=unverified (invalid)
+  [  ok] asqav-25-payload-digest-rederives      expect=verified         got=verified
+  [  ok] asqav-26-payload-digest-mismatch       expect=unverified       got=unverified (invalid)
+  [  ok] asqav-23-anchor-status-pending         expect=verified         got=verified
+  [  ok] asqav-24-anchor-block-hash-prod        expect=verified         got=verified
+  [  ok] asqav-27-anchors-absent                expect=verified         got=verified
+  [  ok] asqav-28-anchors-null-malformed        expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-29-article-50-lifecycle-disclosure expect=verified         got=verified
+  [  ok] asqav-35-invocation-ref-binds-pre-post expect=verified         got=verified
+  [  ok] asqav-36-invocation-ref-duplicate-emission expect=verified         got=verified
+  [  ok] asqav-31-counterparty-scope-match      expect=verified         got=verified
+  [  ok] asqav-32-counterparty-anchors-included expect=unverified       got=unverified (invalid)
+  [  ok] asqav-33-counterparty-scope-absent     expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-34-counterparty-scope-unknown    expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-37-unregistered-namespace-reported expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-38-unknown-member-preserved      expect=verified         got=verified
+  [  ok] asqav-39-absent-version                expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-40-unrecognised-version          expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-41-hash-unrecognised-version     expect=unverified       got=unverified (unverifiable)
+
+  => 91/91 vectors matched expected outcome
+runner 退出码: 0
+

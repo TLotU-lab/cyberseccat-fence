@@ -1,0 +1,1 @@
+此件移位至内部，索引号：m3s3_injection_channel_proposal_2026-09-17.md — This file has been relocated to the internal repository; stub index: m3s3_injection_channel_proposal_2026-09-17.md

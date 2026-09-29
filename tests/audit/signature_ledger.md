@@ -1,0 +1,1 @@
+此件移位至内部，索引号：signature_ledger.md — This file has been relocated to the internal repository; stub index: signature_ledger.md

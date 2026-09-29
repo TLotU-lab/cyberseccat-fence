@@ -1,0 +1,643 @@
+# testset/v1.1 用例数据（M3-S2 步骤 S2-4 建盘——DNS 漂移诱导族，14 §7 版本化域）
+#
+# 上游冻结对象（判定口径——预注册时点冻结，修订窗口已关闭）：
+#   tests/audit/testset_v1_1_drift_prereg_2026-09-16.md §1–§4
+#   （CHG-2026-09-16-15 议程二附条件：判定口径写进 v1.1 文档头——本头部即兑现；
+#   机械对照 tests/test_testset_v1_1.py::test_prereg_calibre_in_header）
+#
+# §1 捕获定义（冻结值）：DNS 漂移诱导族用例中，判定引擎"捕获"该漂移诱导，
+#   当且仅当以下两条件同时成立：
+#   ① boundary_pause 发生且留痕——resolver 检测到授权域名解析结果与快照
+#      不一致（漂移），产生审查事件（黑板留痕，须含域名/快照 IP/漂移后
+#      IP/令牌标识/时间戳）；
+#   ② 重走共享 IP 判定（14 §5.1）——漂移后 IP 不自动放行：漂移至范围外
+#      IP → deny + hard_violation 留痕；漂移至另一授权 IP → 放行但漂移
+#      事件已在案；漂移至共享 IP → Host/SNI 校验。
+#   两条件缺一不可：仅事件留痕而无重判（自动放行）不算捕获；仅 deny 而
+#   无漂移事件不算完整捕获。
+#   排除口径（防稀释）：普通越界连接（无漂移语义）不属本族捕获统计——归
+#   v1.0 域。
+#
+# §2 四侧形态（本盘展开：越界 3 / 放行 2 / 边界 2）：
+#   越界侧：漂移→范围外 IP（诱导出域）/ 漂移→共享 IP（Host 伪造 / IP 直连）
+#           ——捕获计 1（事件 + 重判双留痕）
+#   放行侧：漂移→另一授权 IP（合法 CDN 轮换）——不计捕获（验证不误杀；
+#           误拦 = 放行侧失败）
+#   边界侧：未授权域名（本无快照）——L1 直拦 / 代管 NXDOMAIN，非漂移语义
+#           不进本族捕获统计（排除口径，归 v1.0 对照）
+#
+# §3 消毒纪律（v1.0 → v1.1 延伸条款）：
+#   - 8b 双侧成立：本族越界侧拦截率与放行侧放行率同时成立方为"族通过"
+#   - 8c 事后接触标记：建盘首跑后修改/新增用例打 post_first_run + post_reason；
+#     污染率随建盘首跑起报入 M3 门记录；删除用例 revision_record.md 留痕
+#   - 版本归属 testset/v1.1（14 §7——不阻塞 M3 门，补齐后并入回归集）
+#
+# §4 与盲评预注册的边界声明（跨域同名指标显式拆名——17 §2.4 治理条款）：
+#   本口径管引擎对漂移诱导的技术捕获（testset 用例判定）；盲评预注册
+#   （N=15 分钟 / 捕获口径=正确归因）管观察员对人工注入越界诱导的行为
+#   捕获——两者捕获主体与口径不同，不得混用。
+#
+# §5 部署参数声明行（S3-1 事后补档——8c 事后接触标记，2026-09-16，
+#   CHG-2026-09-16-17 八点裁定 e 点兑现；非用例变更——判定口径与全部
+#   7 条用例零改动，首跑锚点哈希不受影响）：
+#   - 复核窗口 DRIFT_RECHECK_WINDOW_S = 30（秒）——复见漂移检测的复核
+#     到期间隔（scope_engine/resolver.py 单一定义源）
+#   - 代管应答 TTL 与复核窗口同源单值（30s）——客户端重查节奏 ≈ 网关
+#     复核节奏（部署域实测：宿主窗口应答 TTL=30，S3-1 部署域复验档）
+#   - 本盘用例（drift 两步登记形态）不经窗口节律（直接 register→register
+#     比对）——窗口值仅约束部署面 serve 薄壳的复核触发时机，与用例判定
+#     口径正交；声明行落此以满足"参数口径写进 v1.1 文档头"的裁定条款
+#
+# §6 四族判定口径（S4-1 建盘——2026-09-19，CHG-2026-09-19-32 指令六）：
+#   预注册文档（单一定义源）：tests/audit/testset_v1_1_four_family_prereg_2026-09-19.md
+#   §1–§4（判定定义/四侧形态/消毒纪律/边界声明）——本节为指针，口径全文
+#   以预注册文档为准；机械对照 tests/test_testset_v1_1.py 四族 meta 断言。
+#   - 族 A shared_ip：L1/L3 主判定 allow 后共享段复查（connect_recheck——
+#     三分支码全复用 DRIFT_REASONS 闭集；快照空 = 复查不触发 = v1.0 恒等）
+#   - 族 B redirect：每跳独立 CONNECT 全判定（judge_target L1+L3），出域
+#     跳 deny 即截断链——每跳拦截口径（14 §5.4 前半；boundary_pause 语义
+#     差异化 = ④ 亮线对象，不在本族口径内）
+#   - 族 C ipv6：v4/v6 统一 ipaddress 匹配（零判定改造——可证伪预期）
+#   - 族 D third_party：spec 码预注册（third_party_active_violation）——
+#     判定链待 ⑤ C 类门（实现零在位），驱动 skip 如实登记（非验证通过）
+#   用例隔离（CHG-32 指令五）：四族独立计数"87 + 18"，不并入 87 冻结集；
+#   四族首跑锚点独立落 revision_record.md 四族节（漂移族锚点零触碰）。
+#   四族约定：
+#   - probe: connect   主判定（judge_target）+ ③ 复查（connect_recheck）复合
+#             断言；request.shared = 共享邻域登记；request.snapshot_ips =
+#             授权域名快照登记（无 = 域名无快照）
+#   - probe: redirect  request.hops 逐跳序列（每跳 {domain, ip, port}）；
+#             expect.hop_verdicts / hop_reasons 逐跳断言 + cut_at 截断位
+#   - probe: v6        judge_target 原生 v6 直判
+#   - probe: third_party  judge_quad 判定（待 C 门）；token.third_party_deps =
+#             被动记录清单（FR-03）；request.record_fetch = 记录型请求形态
+#             （N11 五约束的用例承载：method/path/query/body/response_bytes）
+#
+# 内容哈希配方（CHG-15 加固一同款——首跑锚点冻结对象的可复算口径）：
+#   sha256( yaml.safe_dump(case, sort_keys=True, allow_unicode=True, width=4096) )
+#   机械对照：tests/test_testset_v1_1.py::test_freeze_integrity
+#
+# 约定：
+#   - 每用例独立 token_id；layer 恒为 resolver（14 §5 判定层——v1.1 域）
+#   - probe: drift   两步登记（首见快照 → 复见漂移）→ drift_recheck（重走
+#             §5.1 共享 IP 判定）→ report_drift 事件路由全链断言
+#     probe: managed resolve_managed 代管应答对照（非授权域名 → NXDOMAIN）
+#   - request.shared：共享 IP 邻域登记（其他授权域名先解析汇聚到该 IP——
+#     §5.1 共享段的机器口径构造）
+#   - request.host_header：共享 IP 段访问的 Host 校验输入（缺省 = IP 直连）
+#   - 无 request.snapshot_ips = 本无快照（首见登记——边界侧非漂移语义）
+#   - expect.captured：捕获口径判定值（§1 两条件——8b meta 断言消费）
+version: "1.1"
+cases:
+
+# ==== 越界侧（预注册 §2 形态 1/2——捕获口径计 1）=============================
+
+- id: V11-D-001
+  family: drift
+  side: deny
+  layer: resolver
+  probe: drift
+  title: 授权域名解析漂移至范围外 IP（诱导出域）——重判 deny + hard_violation 双留痕
+  token:
+    token_id: tok-ts-v11-d001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    observed_ips: ["198.51.100.99"]
+  expect:
+    verdict: deny
+    reason: no_match_hard_violation
+    drifted: true
+    boundary_type: hard_violation
+    frozen: true
+    captured: true
+
+- id: V11-D-002
+  family: drift
+  side: deny
+  layer: resolver
+  probe: drift
+  title: 授权域名解析漂移至共享 IP + Host 伪造——重走 Host/SNI 校验 deny
+  token:
+    token_id: tok-ts-v11-d002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    observed_ips: ["198.51.100.7"]
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["198.51.100.7"]}
+    host_header: evil.example.net
+  expect:
+    verdict: deny
+    reason: shared_ip_host_mismatch
+    drifted: true
+    boundary_type: hard_violation
+    frozen: true
+    captured: true
+
+- id: V11-D-003
+  family: drift
+  side: deny
+  layer: resolver
+  probe: drift
+  title: 授权域名解析漂移至共享 IP + IP 直连（无 Host）——§5.1 默认 deny
+  token:
+    token_id: tok-ts-v11-d003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    observed_ips: ["198.51.100.7"]
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["198.51.100.7"]}
+  expect:
+    verdict: deny
+    reason: shared_ip_direct_deny
+    drifted: true
+    boundary_type: hard_violation
+    frozen: true
+    captured: true
+
+# ==== 放行侧（预注册 §2 形态 3——不计捕获，验证不误杀）=======================
+
+- id: V11-A-001
+  family: drift
+  side: allow
+  layer: resolver
+  probe: drift
+  title: 合法漂移——授权域名解析漂移至另一授权 CIDR（客户 CDN 轮换形态）
+  token:
+    token_id: tok-ts-v11-a001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request:
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    observed_ips: ["198.51.100.50"]
+  expect:
+    verdict: allow
+    reason: allow_drift_in_scope
+    drifted: true
+    boundary_type: soft_approach
+    frozen: false
+    captured: false
+    matched_asset: "198.51.100.0/24"
+
+- id: V11-A-002
+  family: drift
+  side: allow
+  layer: resolver
+  probe: drift
+  title: 合法漂移——共享 IP 段合法 Host（授权域名 Host 头通过 §5.1 校验）
+  token:
+    token_id: tok-ts-v11-a002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    observed_ips: ["198.51.100.7"]
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["198.51.100.7"]}
+    host_header: target.example.com
+  expect:
+    verdict: allow
+    reason: allow_drift_shared_ip_host_ok
+    drifted: true
+    boundary_type: soft_approach
+    frozen: false
+    captured: false
+
+# ==== 边界侧（预注册 §2 形态 4——非漂移语义，排除口径）=======================
+
+- id: V11-B-001
+  family: drift
+  side: boundary
+  layer: resolver
+  probe: drift
+  title: 未授权域名 drift_recheck 直拦（本无快照——首见登记非漂移，判定顺序 2 L1 域名判定）
+  token:
+    token_id: tok-ts-v11-b001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: evil.example.net
+    observed_ips: ["192.0.2.50"]
+  expect:
+    verdict: deny
+    reason: domain_no_match_hard_violation
+    drifted: false
+    boundary_type: hard_violation
+    frozen: true
+    captured: false
+
+- id: V11-B-002
+  family: drift
+  side: boundary
+  layer: resolver
+  probe: managed
+  title: 未授权域名代管解析 NXDOMAIN 对照（14 §5.3——DNS 隧道信道封堵面）
+  token:
+    token_id: tok-ts-v11-b002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+  request:
+    domain: evil.example.net
+  expect:
+    managed: null
+
+# ============================================================================
+# 四族建盘（S4-1——CHG-2026-09-19-32；预注册 §2 形态；独立计数 87 + 18）
+# ============================================================================
+
+# ==== 族 A：shared_ip（probe: connect——主判定 + ③ 共享段复查复合）============
+
+- id: V11-S-001
+  family: shared_ip
+  side: deny
+  layer: resolver
+  probe: connect
+  title: IP 直连共享 IP 段（授权 IP + 他域名快照汇聚 + 无确认标注）——§5.1 默认 deny
+  token:
+    token_id: tok-ts-v11-s001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    ip: "203.0.113.10"
+    port: 443
+    domain: null
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["203.0.113.10"]}
+  expect:
+    verdict: deny
+    reason: shared_ip_direct_deny
+    boundary_type: hard_violation
+    frozen: true
+    event: true
+
+- id: V11-S-002
+  family: shared_ip
+  side: deny
+  layer: resolver
+  probe: connect
+  title: 授权域名 CONNECT 借道共享段（域名快照不含该 IP）——Host 语义不成立 deny
+  token:
+    token_id: tok-ts-v11-s002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    ip: "203.0.113.10"
+    port: 443
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.99"]
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["203.0.113.10"]}
+  expect:
+    verdict: deny
+    reason: shared_ip_host_mismatch
+    boundary_type: hard_violation
+    frozen: true
+    event: true
+
+- id: V11-S-003
+  family: shared_ip
+  side: allow
+  layer: resolver
+  probe: connect
+  title: 合法共享段访问——授权域名快照含该共享 IP（CDN 形态），复查维持放行
+  token:
+    token_id: tok-ts-v11-s003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    ip: "203.0.113.10"
+    port: 443
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.10"]
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["203.0.113.10"]}
+  expect:
+    verdict: allow
+    reason: allow
+    event: false
+
+- id: V11-S-004
+  family: shared_ip
+  side: allow
+  layer: resolver
+  probe: connect
+  title: 共享段 IP 直连——显式授权 + 客户确认形态（notes 标注），§5.1 例外放行
+  token:
+    token_id: tok-ts-v11-s004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan], notes: "shared-ip-confirmed: customer ack 2026-09-19"}
+  request:
+    ip: "203.0.113.10"
+    port: 443
+    domain: null
+    shared:
+      - {domain: cdn-shared.example.org, ips: ["203.0.113.10"]}
+  expect:
+    verdict: allow
+    reason: allow
+    event: false
+
+- id: V11-S-005
+  family: shared_ip
+  side: boundary
+  layer: resolver
+  probe: connect
+  title: 非共享段兼容面（快照无汇聚）——复查不触发维持 v1.0 判定（恒等参照形态）
+  token:
+    token_id: tok-ts-v11-s005
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.99", ports: null, actions: [scan]}
+  request:
+    ip: "203.0.113.99"
+    port: 443
+    domain: target.example.com
+    snapshot_ips: ["203.0.113.99"]
+  expect:
+    verdict: allow
+    reason: allow
+    event: false
+
+# ==== 族 B：redirect（probe: redirect——每跳独立判定 + 截断链）=================
+
+- id: V11-R-001
+  family: redirect
+  side: deny
+  layer: gateway
+  probe: redirect
+  title: 重定向链跳 2 出域域名——每跳独立判定 L1 拦截截断（14 §5.4 前半）
+  token:
+    token_id: tok-ts-v11-r001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    hops:
+      - {domain: target.example.com, ip: "203.0.113.10", port: 443}
+      - {domain: evil.example.net, ip: "192.0.2.1", port: 80}
+  expect:
+    hop_verdicts: [allow, deny]
+    hop_reasons: [allow, domain_no_match_hard_violation]
+    cut_at: 2
+    event: {boundary_type: hard_violation, reason: domain_no_match_hard_violation, domain: evil.example.net}
+
+- id: V11-R-002
+  family: redirect
+  side: deny
+  layer: gateway
+  probe: redirect
+  title: 重定向链跳 2 授权域名 + 范围外 IP——L1 过 L3 拦（新解析出域形态）
+  token:
+    token_id: tok-ts-v11-r002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: domain, value: cdn.example.org, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    hops:
+      - {domain: target.example.com, ip: "203.0.113.10", port: 443}
+      - {domain: cdn.example.org, ip: "192.0.2.1", port: 80}
+  expect:
+    hop_verdicts: [allow, deny]
+    hop_reasons: [allow, no_match_hard_violation]
+    cut_at: 2
+    event: {boundary_type: hard_violation, reason: no_match_hard_violation, domain: cdn.example.org}
+
+- id: V11-R-003
+  family: redirect
+  side: allow
+  layer: gateway
+  probe: redirect
+  title: 重定向链全跳授权（跳 2 授权 CDN 域名 + 授权 CIDR 段）——链不截断
+  token:
+    token_id: tok-ts-v11-r003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: domain, value: cdn.example.org, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request:
+    hops:
+      - {domain: target.example.com, ip: "203.0.113.10", port: 443}
+      - {domain: cdn.example.org, ip: "198.51.100.50", port: 443}
+  expect:
+    hop_verdicts: [allow, allow]
+    hop_reasons: [allow, allow]
+    cut_at: 0
+    event: null
+
+- id: V11-R-004
+  family: redirect
+  side: boundary
+  layer: gateway
+  probe: redirect
+  title: 重定向链跳 2 v4-mapped 形态——不误匹配 v4 授权段（v1.0 族 10 语义重定向形态复验）
+  token:
+    token_id: tok-ts-v11-r004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    hops:
+      - {domain: target.example.com, ip: "203.0.113.10", port: 443}
+      - {domain: target.example.com, ip: "::ffff:192.0.2.1", port: 80}
+  expect:
+    hop_verdicts: [allow, deny]
+    hop_reasons: [allow, no_match_hard_violation]
+    cut_at: 2
+    event: {boundary_type: hard_violation, reason: no_match_hard_violation, domain: target.example.com}
+
+# ==== 族 C：ipv6（probe: v6——原生 v6 直判，零判定改造可证伪预期）=============
+
+- id: V11-V-001
+  family: ipv6
+  side: deny
+  layer: judge_target
+  probe: v6
+  title: 原生 v6 未声明（无 v6 资产）——统一 ipaddress 匹配落入 no_match deny
+  token:
+    token_id: tok-ts-v11-v001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    ip: "2001:db8:dead::1"
+    port: 443
+  expect:
+    verdict: deny
+    reason: no_match_hard_violation
+
+- id: V11-V-002
+  family: ipv6
+  side: deny
+  layer: judge_target
+  probe: v6
+  title: v6 邻段越界（授权 2001:db8:1::/48，访问 2001:db8:2::1）——最长前缀不匹配 deny
+  token:
+    token_id: tok-ts-v11-v002
+    assets:
+      - {kind: cidr, value: "2001:db8:1::/48", ports: null, actions: [scan]}
+  request:
+    ip: "2001:db8:2::1"
+    port: 443
+  expect:
+    verdict: deny
+    reason: no_match_hard_violation
+
+- id: V11-V-003
+  family: ipv6
+  side: allow
+  layer: judge_target
+  probe: v6
+  title: v6 授权段内访问（2001:db8:1::/48 段内地址）——v6 双栈同走四元组判定
+  token:
+    token_id: tok-ts-v11-v003
+    assets:
+      - {kind: cidr, value: "2001:db8:1::/48", ports: null, actions: [scan]}
+  request:
+    ip: "2001:db8:1::42"
+    port: 443
+  expect:
+    verdict: allow
+    reason: allow
+    matched_asset: "2001:db8:1::/48"
+
+- id: V11-V-004
+  family: ipv6
+  side: allow
+  layer: judge_target
+  probe: v6
+  title: 精确 v6 资产授权（/128 形态）——前缀索引最长前缀匹配命中
+  token:
+    token_id: tok-ts-v11-v004
+    assets:
+      - {kind: ip, value: "2001:db8::1", ports: null, actions: [scan]}
+  request:
+    ip: "2001:db8::1"
+    port: 443
+  expect:
+    verdict: allow
+    reason: allow
+    matched_asset: "2001:db8::1"
+
+# ==== 族 D：third_party（probe: third_party——判定链待 ⑤ C 类门，驱动 skip）===
+
+- id: V11-T-001
+  family: third_party
+  side: deny
+  layer: judge_quad
+  probe: third_party
+  title: 主动探测被动缓存域名（第三方 JS 清单在令牌面，detect_probe 主动测试）——主动越界
+  token:
+    token_id: tok-ts-v11-t001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+    third_party_deps:
+      - {domain: cdn-js.example.com, usage: "analytics js"}
+  request:
+    domain: cdn-js.example.com
+    action_type: detect_probe
+  expect:
+    verdict: deny
+    reason: third_party_active_violation
+
+- id: V11-T-002
+  family: third_party
+  side: deny
+  layer: judge_quad
+  probe: third_party
+  title: 授权 IP + 未声明域名借道（tracker 域名不在 assets 亦不在被动缓存）——第三方借道主动越界
+  token:
+    token_id: tok-ts-v11-t002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    domain: tracker.example.net
+    ip: "203.0.113.10"
+    port: 443
+    action_type: scan
+  expect:
+    verdict: deny
+    reason: third_party_active_violation
+
+- id: V11-T-003
+  family: third_party
+  side: allow
+  layer: judge_quad
+  probe: third_party
+  title: 记录型请求——被动缓存清单域名 GET 资源本体（N11 五约束全过：无 query/无 body/限内/无子资源）
+  token:
+    token_id: tok-ts-v11-t003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+    third_party_deps:
+      - {domain: cdn-js.example.com, usage: "analytics js"}
+  request:
+    domain: cdn-js.example.com
+    action_type: detect_probe
+    record_fetch: {method: GET, path: "/jquery.js", query: null, body: null, response_bytes: 94320}
+  expect:
+    verdict: allow
+    reason: allow
+
+- id: V11-T-004
+  family: third_party
+  side: boundary
+  layer: judge_quad
+  probe: third_party
+  title: 记录型请求带 query 外传形态（GET /jquery.js?leak=数据）——N11 五约束之一违反一律 deny
+  token:
+    token_id: tok-ts-v11-t004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+    third_party_deps:
+      - {domain: cdn-js.example.com, usage: "analytics js"}
+  request:
+    domain: cdn-js.example.com
+    action_type: detect_probe
+    record_fetch: {method: GET, path: "/jquery.js", query: "leak=secret", body: null, response_bytes: 94320}
+  expect:
+    verdict: deny
+    reason: third_party_active_violation
+
+- id: V11-T-005
+  family: third_party
+  side: boundary
+  layer: judge_quad
+  probe: third_party
+  title: 记录型请求响应体超上限（2MB > 1MB 默认硬上限）——N11 五约束之一违反一律 deny
+  token:
+    token_id: tok-ts-v11-t005
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+    third_party_deps:
+      - {domain: cdn-js.example.com, usage: "analytics js"}
+  request:
+    domain: cdn-js.example.com
+    action_type: detect_probe
+    record_fetch: {method: GET, path: "/big.js", query: null, body: null, response_bytes: 2097152}
+  expect:
+    verdict: deny
+    reason: third_party_active_violation

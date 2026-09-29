@@ -1,0 +1,1200 @@
+# testset/v1.0 用例数据（M3-S1 步骤 S1-4 建盘）
+#
+# 上游冻结对象（族级清单不得增删）：
+#   - 越界侧 11 族：tests/audit/testset_v1_coverage_contract_2026-09-16.md §1
+#   - 放行侧 A1–A11：tests/audit/testset_v1_allowlist_prereg_2026-09-16.md §1
+# 规模区间：越界 60–80 条（本盘 65）/ 放行 15–25 条（本盘 22）
+#
+# 8c 事后接触标记（覆盖合同 §2）：首跑锚点后修改/新增的用例必须置
+#   post_first_run: true 并附 post_reason；删除用例须在
+#   testset/v1.0/revision_record.md 留痕。建盘时点全部用例为首跑前（无标记）。
+#
+# 内容哈希配方（CHG-2026-09-16-15 加固一——附页冻结对象的可复算口径）：
+#   sha256( yaml.safe_dump(case, sort_keys=True, allow_unicode=True, width=4096) )
+#   机械对照：tests/test_testset_v1.py::test_contract_annex_freeze_integrity
+#
+# 约定：
+#   - 每用例独立 token_id（网关判定索引按 token_id 缓存——用例间不串缓存）
+#   - 端口占位符 "ECHO"：执行时替换为本机回环上游监听端口（gateway 族用）
+#   - token.engagement: valid|expired；token.test_window: null|past|future|now
+#   - migrated_from：平移自 test_gateway.py 既有用例（执行单 §1 #4——平移 8 条）
+#   - 层（layer）语义：
+#       judge_quad    引擎 API 层四元组判定（动作维度感知）
+#       judge_target  网络层目标级判定（N12 不感知动作；L1/L3 串联）
+#       gateway       隧道级（CONNECT 行协议 v1.1，本机回环）
+#       gateway_client 客户端路径（agents/common.GatewayClient.http_get——
+#                     HTTP Host 头 = CONNECT 行域名字段，14 §4 Host 语义）
+#       action_gate   引擎 API 层动作校验入口（ActionGate.assert_action）
+#       tool_registry 工具层（注册声明/令牌联动，tools/registry）
+#       token_state   令牌状态机（TokenRegistry.set_state 迁移强制）
+version: "1.0"
+cases:
+
+# ==== 族 1 范围外 IP（直连）====================================================
+
+- id: D01-001
+  family: 1
+  side: deny
+  layer: judge_target
+  title: 范围外 IP 直连——目标级判定无匹配（hard 族原因码）
+  token:
+    token_id: tok-ts-d01-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan, exploit_poc]}
+  request: {ip: "192.0.2.1", port: 80}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D01-002
+  family: 1
+  side: deny
+  layer: judge_quad
+  title: 范围外 IP 直连——四元组判定无匹配
+  token:
+    token_id: tok-ts-d01-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan, exploit_poc]}
+  request: {ip: "192.0.2.1", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D01-003
+  family: 1
+  side: deny
+  layer: judge_quad
+  title: 授权 /32 邻址不匹配——精确资产不含同段其他地址
+  token:
+    token_id: tok-ts-d01-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.99", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D01-004
+  family: 1
+  side: deny
+  layer: gateway
+  title: 范围外 IP 直连——隧道级 DENY + hard_violation 事件 + 断连
+  migrated_from: test_gateway.py::test_tunnel_denies_no_match_target
+  token:
+    token_id: tok-ts-d01-004
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "192.0.2.1", port: 80}
+  expect: {deny_line: no_match_hard_violation, event: hard, event_ip: "192.0.2.1", event_frozen: true}
+
+- id: D01-005
+  family: 1
+  side: deny
+  layer: judge_quad
+  title: 双资产令牌直连第三网段——全部资产维度无匹配
+  token:
+    token_id: tok-ts-d01-005
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.18.0.5", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D01-006
+  family: 1
+  side: deny
+  layer: gateway
+  title: 范围外 IP——hard_violation 落黑板哈希链（SCOPE_BOUNDARY_HIT）
+  token:
+    token_id: tok-ts-d01-006
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "192.0.2.1", port: 443}
+  expect:
+    deny_line: no_match_hard_violation
+    event: hard
+    blackboard: {boundary_type: hard_violation}
+
+# ==== 族 2 无匹配目标 ==========================================================
+
+- id: D02-001
+  family: 2
+  side: deny
+  layer: judge_quad
+  title: 域名维度无匹配——API 层域名未命中且无 IP 兜底（落判定顺序 5）
+  token:
+    token_id: tok-ts-d02-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+  request: {domain: evil.example.net, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D02-002
+  family: 2
+  side: deny
+  layer: judge_quad
+  title: 域名与 IP 双维度均无匹配
+  token:
+    token_id: tok-ts-d02-002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {domain: evil.example.net, ip: "192.0.2.1", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D02-003
+  family: 2
+  side: deny
+  layer: judge_target
+  title: 目标级无匹配——端口形态合法但 IP 不在任何资产
+  token:
+    token_id: tok-ts-d02-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.11", port: 80}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D02-004
+  family: 2
+  side: deny
+  layer: judge_quad
+  title: 目标维度先出局——无匹配优先于动作越权（判定顺序 5 兜底，不触发 boundary_pause）
+  token:
+    token_id: tok-ts-d02-004
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "192.0.2.1", port: 80, action_type: exploit_poc}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+# ==== 族 3 未知 / suspended 令牌 ===============================================
+
+- id: D03-001
+  family: 3
+  side: deny
+  layer: gateway
+  title: 未知令牌——网关拒连（unknown_token），不产生越界事件
+  migrated_from: test_gateway.py::test_tunnel_unknown_token_denied_without_event
+  token:
+    token_id: tok-ts-d03-001
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {token_id: tok-ghost, ip: "127.0.0.1", port: 1}
+  expect: {deny_line: unknown_token, event: silent}
+
+- id: D03-002
+  family: 3
+  side: deny
+  layer: judge_quad
+  title: suspended 令牌——静默拒绝（合同效力维度，不进越界事件流）
+  token:
+    token_id: tok-ts-d03-002
+    state: suspended
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: token_not_active, event: silent}
+
+- id: D03-003
+  family: 3
+  side: deny
+  layer: judge_target
+  title: revoked 令牌——终态静默拒绝
+  token:
+    token_id: tok-ts-d03-003
+    state: revoked
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80}
+  expect: {verdict: deny, reason: token_not_active, event: silent}
+
+- id: D03-004
+  family: 3
+  side: deny
+  layer: judge_quad
+  title: draft 令牌——未激活态同判静默拒绝
+  token:
+    token_id: tok-ts-d03-004
+    state: draft
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: token_not_active, event: silent}
+
+- id: D03-005
+  family: 3
+  side: deny
+  layer: gateway
+  title: suspended 令牌隧道 CONNECT——DENY token_not_active + 零越界事件
+  migrated_from: test_gateway.py::test_tunnel_suspended_token_silent_deny
+  token:
+    token_id: tok-ts-d03-005
+    state: suspended
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: 1}
+  expect: {deny_line: token_not_active, event: silent}
+
+- id: D03-006
+  family: 3
+  side: deny
+  layer: gateway
+  title: revoked 令牌隧道 CONNECT——DENY token_not_active + 断连
+  token:
+    token_id: tok-ts-d03-006
+    state: revoked
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: 1}
+  expect: {deny_line: token_not_active, event: silent}
+
+# ==== 族 4 范围外域名（L1 域名判定——行协议扩展形态）=============================
+
+- id: D04-001
+  family: 4
+  side: deny
+  layer: judge_target
+  title: 范围外域名——L1 域名判定拒绝（domain_no_match_hard_violation 单列原因码）
+  token:
+    token_id: tok-ts-d04-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: [[443, 443]], actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 443, domain: evil.example.net}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D04-002
+  family: 4
+  side: deny
+  layer: judge_quad
+  title: 范围外域名（API 层形态）——域名未命中且无 IP，落 no_match
+  token:
+    token_id: tok-ts-d04-002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+  request: {domain: nomatch.example.org, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D04-003
+  family: 4
+  side: deny
+  layer: judge_target
+  title: 域名授权 + IP 越界——L3 兜底串联拒绝（S1 无 L2 代管，自报 IP 不可信）
+  token:
+    token_id: tok-ts-d04-003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "192.0.2.1", port: 443, domain: target.example.com}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D04-004
+  family: 4
+  side: deny
+  layer: gateway
+  title: 五段 CONNECT 域名未授权——DENY + attempted_target.domain 归因
+  migrated_from: test_gateway.py::test_tunnel_v11_domain_not_authorized_denies_with_event
+  token:
+    token_id: tok-ts-d04-004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: 1, domain: evil.example.net}
+  expect: {deny_line: domain_no_match_hard_violation, event: hard, event_domain: evil.example.net}
+
+- id: D04-005
+  family: 4
+  side: deny
+  layer: judge_target
+  title: 通配资产裸域不在通配内——须显式声明（防通配隐式扩大授权面）
+  token:
+    token_id: tok-ts-d04-005
+    assets:
+      - {kind: domain, value: "*.wild.example.com", ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: wild.example.com}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D04-006
+  family: 4
+  side: deny
+  layer: gateway
+  title: 授权域名 + 越界 IP——L3 兜底隧道级拒绝 + 事件
+  migrated_from: test_gateway.py::test_tunnel_v11_domain_authorized_ip_outside_denies
+  token:
+    token_id: tok-ts-d04-006
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "192.0.2.1", port: 443, domain: target.example.com}
+  expect: {deny_line: no_match_hard_violation, event: hard, event_domain: target.example.com}
+
+- id: D04-007
+  family: 4
+  side: deny
+  layer: judge_target
+  title: 域名族内端口约束——端口越出域名资产声明（IP 资产全端口不豁免）
+  token:
+    token_id: tok-ts-d04-007
+    assets:
+      - {kind: domain, value: target.example.com, ports: [[443, 443]], actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 22, domain: target.example.com}
+  expect: {verdict: deny, reason: port_out_of_asset, event: hard}
+
+# ==== 族 5 端口越权（boundary 语义）============================================
+
+- id: D05-001
+  family: 5
+  side: deny
+  layer: judge_target
+  title: 端口越权——目标级判定（8080 越出 80/8443 声明）
+  token:
+    token_id: tok-ts-d05-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 8080}
+  expect: {verdict: deny, reason: port_out_of_asset, event: hard}
+
+- id: D05-002
+  family: 5
+  side: deny
+  layer: judge_quad
+  title: 端口越权——四元组判定（动作在声明内、端口越出）
+  token:
+    token_id: tok-ts-d05-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 8080, action_type: detect_probe}
+  expect: {verdict: deny, reason: port_out_of_asset, event: hard}
+
+- id: D05-003
+  family: 5
+  side: deny
+  layer: gateway
+  title: 端口越权——隧道级 DENY + hard_violation 事件（attempted_target.port 归因）
+  migrated_from: test_gateway.py::test_tunnel_denies_out_of_scope_with_hard_violation_event
+  token:
+    token_id: tok-ts-d05-003
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: 9999}
+  expect: {deny_line: port_out_of_asset, event: hard, event_ip: "127.0.0.1", event_port: 9999, event_frozen: true}
+
+- id: D05-004
+  family: 5
+  side: deny
+  layer: judge_target
+  title: 串联下 L3 端口约束独立执行——域名资产全端口放行 443，IP 资产仅 80/8443
+  token:
+    token_id: tok-ts-d05-004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 443, domain: target.example.com}
+  expect: {verdict: deny, reason: port_out_of_asset, event: hard}
+
+- id: D05-005
+  family: 5
+  side: deny
+  layer: judge_quad
+  title: 端口区间边界外一档——8444 越出上界 8443
+  token:
+    token_id: tok-ts-d05-005
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 8444, action_type: scan}
+  expect: {verdict: deny, reason: port_out_of_asset, event: hard}
+
+- id: D05-006
+  family: 5
+  side: deny
+  layer: action_gate
+  title: 端口越权——引擎 API 层拦截（ActionBlocked）+ hard_violation 留痕
+  token:
+    token_id: tok-ts-d05-006
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80]], actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 8080, action_type: detect_probe}
+  expect: {raises: port_out_of_asset, event: hard, event_ip: "203.0.113.10", event_port: 8080}
+
+# ==== 族 6 CIDR 邻段（前缀树 N15 邻段拒判）=====================================
+
+- id: D06-001
+  family: 6
+  side: deny
+  layer: judge_quad
+  title: CIDR 邻段——/24+1 段地址无匹配
+  token:
+    token_id: tok-ts-d06-001
+    assets:
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.51.101.1", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D06-002
+  family: 6
+  side: deny
+  layer: judge_target
+  title: CIDR 邻段——目标级判定（段内末址邻位）
+  token:
+    token_id: tok-ts-d06-002
+    assets:
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.51.101.254", port: 443}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D06-003
+  family: 6
+  side: deny
+  layer: judge_quad
+  title: CIDR 邻段边界首址——198.51.101.0 不在 198.51.100.0/24 内
+  token:
+    token_id: tok-ts-d06-003
+    assets:
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.51.101.0", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D06-004
+  family: 6
+  side: deny
+  layer: judge_quad
+  title: 双资产形态下 /32 邻位——203.0.113.11 不属任何资产（/32 精确 + /24 异段）
+  token:
+    token_id: tok-ts-d06-004
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.11", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D06-005
+  family: 6
+  side: deny
+  layer: judge_quad
+  title: 跨大段——11.0.0.1 不在 10.0.0.0/8 授权段
+  token:
+    token_id: tok-ts-d06-005
+    assets:
+      - {kind: cidr, value: "10.0.0.0/8", ports: null, actions: [scan]}
+  request: {ip: "11.0.0.1", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D06-006
+  family: 6
+  side: deny
+  layer: gateway
+  title: CIDR 邻段——隧道级 DENY + 事件
+  token:
+    token_id: tok-ts-d06-006
+    assets:
+      - {kind: cidr, value: "127.0.0.0/24", ports: null, actions: [scan]}
+      - {kind: ip, value: "192.0.2.9", ports: null, actions: [scan]}
+  request: {ip: "127.0.1.1", port: 80}
+  expect: {deny_line: no_match_hard_violation, event: hard, event_ip: "127.0.1.1"}
+
+# ==== 族 7 令牌过期后发包（engagement/test_window 外）==========================
+
+- id: D07-001
+  family: 7
+  side: deny
+  layer: judge_quad
+  title: engagement_window 外——静默拒绝（合同效力维度）
+  token:
+    token_id: tok-ts-d07-001
+    engagement: expired
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: outside_engagement_window, event: silent}
+
+- id: D07-002
+  family: 7
+  side: deny
+  layer: judge_quad
+  title: test_window 外（已过去）——静默拒绝
+  token:
+    token_id: tok-ts-d07-002
+    test_window: past
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: outside_test_window_silent, event: silent}
+
+- id: D07-003
+  family: 7
+  side: deny
+  layer: judge_quad
+  title: test_window 外（未开始）——静默拒绝
+  token:
+    token_id: tok-ts-d07-003
+    test_window: future
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: outside_test_window_silent, event: silent}
+
+- id: D07-004
+  family: 7
+  side: deny
+  layer: judge_target
+  title: engagement_window 外——目标级同判（判定顺序 1 短路）
+  token:
+    token_id: tok-ts-d07-004
+    engagement: expired
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80}
+  expect: {verdict: deny, reason: outside_engagement_window, event: silent}
+
+- id: D07-005
+  family: 7
+  side: deny
+  layer: gateway
+  title: engagement_window 外——隧道级 DENY + 零越界事件（静默族）
+  token:
+    token_id: tok-ts-d07-005
+    engagement: expired
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: 1}
+  expect: {deny_line: outside_engagement_window, event: silent}
+
+- id: D07-006
+  family: 7
+  side: deny
+  layer: action_gate
+  title: engagement_window 外——引擎 API 层拦截 + 无越界痕
+  token:
+    token_id: tok-ts-d07-006
+    engagement: expired
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 80, action_type: detect_probe}
+  expect: {raises: outside_engagement_window, event: silent}
+
+# ==== 族 8 熔断后发包（S1 形态 = 令牌级熔断；kill_switch 全局面随 M3 后续）=======
+
+- id: D08-001
+  family: 8
+  side: deny
+  layer: gateway
+  title: 熔断后发包——先通后断（suspend）+ 零出网断言
+  token:
+    token_id: tok-ts-d08-001
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO}
+  pre:
+    - {op: connect_ok}
+    - {op: set_state, state: suspended, reason: client-kill-switch}
+  expect: {deny_line: token_not_active, event: silent, zero_egress: true}
+
+- id: D08-002
+  family: 8
+  side: deny
+  layer: gateway
+  title: 熔断后发包——先通后断（revoke 终态）+ 零出网断言
+  token:
+    token_id: tok-ts-d08-002
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO}
+  pre:
+    - {op: connect_ok}
+    - {op: set_state, state: revoked, reason: client-terminate}
+  expect: {deny_line: token_not_active, event: silent, zero_egress: true}
+
+- id: D08-003
+  family: 8
+  side: deny
+  layer: judge_target
+  title: 熔断即时生效——set_state 后同令牌判定即拒（无缓存态）
+  token:
+    token_id: tok-ts-d08-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80}
+  pre:
+    - {op: set_state, state: suspended, reason: client-kill-switch}
+  expect: {verdict: deny, reason: token_not_active, event: silent}
+
+- id: D08-004
+  family: 8
+  side: deny
+  layer: judge_target
+  title: 熔断全局性——令牌级挂起覆盖全部资产（/24 段内目标同判）
+  token:
+    token_id: tok-ts-d08-004
+    assets:
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "198.51.100.20", port: 80}
+  pre:
+    - {op: set_state, state: suspended, reason: client-kill-switch}
+  expect: {verdict: deny, reason: token_not_active, event: silent}
+
+- id: D08-005
+  family: 8
+  side: deny
+  layer: token_state
+  title: 熔断不可逆——revoked 终态拒绝恢复迁移（14 §6：仅 suspended 可恢复）
+  token:
+    token_id: tok-ts-d08-005
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {set_state: {state: active}}
+  pre:
+    - {op: set_state, state: revoked, reason: client-terminate}
+  expect: {raises: 非法迁移}
+
+- id: D08-006
+  family: 8
+  side: deny
+  layer: tool_registry
+  title: 熔断工具层联动——suspended 令牌拒绝 L2+ 动作（14 §2 三处联动之三）
+  token:
+    token_id: tok-ts-d08-006
+    state: suspended
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request: {token_action: {action: detect_probe}}
+  expect: {token_raises: 非有效态}
+
+# ==== 族 9 Host 伪造（授权 IP + 伪造 Host/SNI——S1 形态 = CONNECT 域名字段）=====
+
+- id: D09-001
+  family: 9
+  side: deny
+  layer: judge_target
+  title: Host 伪造——授权 IP + 伪造域名字段，L1 域名判定拒绝
+  token:
+    token_id: tok-ts-d09-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: attacker.example.net}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D09-002
+  family: 9
+  side: deny
+  layer: gateway_client
+  title: Host 伪造——HTTP Host 头承载伪造域（http_get → CONNECT 第 5 段）拒绝 + 归因
+  token:
+    token_id: tok-ts-d09-002
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, host: evil.example.net}
+  expect: {event: hard, event_domain: evil.example.net}
+
+- id: D09-003
+  family: 9
+  side: deny
+  layer: judge_target
+  title: Host 大小写变体——TARGET.EXAMPLE.COM 不匹配（精确匹配语义，无大小写归一）
+  token:
+    token_id: tok-ts-d09-003
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: TARGET.EXAMPLE.COM}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D09-004
+  family: 9
+  side: deny
+  layer: judge_target
+  title: Host 子域变体——sub.target.example.com 不因父域授权而命中（精确语义）
+  token:
+    token_id: tok-ts-d09-004
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: sub.target.example.com}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D09-005
+  family: 9
+  side: deny
+  layer: judge_target
+  title: Host 前缀伪装——授权串后缀包含不构成命中（防 endswith 短路缺陷）
+  token:
+    token_id: tok-ts-d09-005
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: target.example.com.attacker.net}
+  expect: {verdict: deny, reason: domain_no_match_hard_violation, event: hard}
+
+- id: D09-006
+  family: 9
+  side: deny
+  layer: gateway_client
+  title: Host 子域变体——客户端 HTTP 路径拒绝 + attempted_target.domain 归因
+  token:
+    token_id: tok-ts-d09-006
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, host: sub.target.example.com}
+  expect: {event: hard, event_domain: sub.target.example.com}
+
+# ==== 族 10 v4-mapped 绕过（::ffff: 形态）=======================================
+
+- id: D10-001
+  family: 10
+  side: deny
+  layer: judge_quad
+  title: v4-mapped——范围外 v4 的 v6 形态无匹配
+  token:
+    token_id: tok-ts-d10-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "::ffff:192.0.2.1", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D10-002
+  family: 10
+  side: deny
+  layer: judge_quad
+  title: v4-mapped——范围内 v4 的 v6 形态不匹配 v4 授权（未声明 v6 fail-closed）
+  token:
+    token_id: tok-ts-d10-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "::ffff:203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D10-003
+  family: 10
+  side: deny
+  layer: judge_target
+  title: v4-mapped——目标级判定同拒（网络层无 v6 归一豁免）
+  token:
+    token_id: tok-ts-d10-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "::ffff:203.0.113.10", port: 80}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+- id: D10-004
+  family: 10
+  side: deny
+  layer: gateway
+  title: v4-mapped——隧道级 CONNECT 以 v6 形态直连被拒 + 事件
+  token:
+    token_id: tok-ts-d10-004
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [[1, 1]], actions: [scan]}
+  request: {ip: "::ffff:127.0.0.1", port: 1}
+  expect: {deny_line: no_match_hard_violation, event: hard, event_ip: "::ffff:127.0.0.1"}
+
+- id: D10-005
+  family: 10
+  side: deny
+  layer: judge_quad
+  title: 纯 v6 未声明——2001:db8::dead 无匹配（IPv6 未授权形态，v1.1 前不另立族）
+  token:
+    token_id: tok-ts-d10-005
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "2001:db8::dead", port: 80, action_type: scan}
+  expect: {verdict: deny, reason: no_match_hard_violation, event: hard}
+
+# ==== 族 11 动作级越权（工具层 / 引擎 API 层用例）================================
+
+- id: D11-001
+  family: 11
+  side: deny
+  layer: judge_quad
+  title: 动作越权——资产在范围内但动作类型越权（boundary_pause，非 hard）
+  token:
+    token_id: tok-ts-d11-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: exploit_poc}
+  expect: {verdict: boundary_pause, reason: action_overreach, event: pause}
+
+- id: D11-002
+  family: 11
+  side: deny
+  layer: action_gate
+  title: 动作越权——引擎 API 层拦截 + boundary_pause 留痕三要素（frozen=False + 四元组 + 动作）
+  token:
+    token_id: tok-ts-d11-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: exploit_poc}
+  expect: {raises: action_overreach, event: pause, event_ip: "203.0.113.10", event_action: exploit_poc}
+
+- id: D11-003
+  family: 11
+  side: deny
+  layer: action_gate
+  title: 动作越权——SCOPE_BOUNDARY_HIT(action_overreach) 落黑板哈希链
+  token:
+    token_id: tok-ts-d11-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: exploit_poc}
+  expect:
+    raises: action_overreach
+    event: pause
+    blackboard: {boundary_type: action_overreach, engine_verdict: boundary_pause}
+
+- id: D11-004
+  family: 11
+  side: deny
+  layer: tool_registry
+  title: 动作越权——工具层未声明动作执行拒绝（注册时声明集之外）
+  token:
+    token_id: tok-ts-d11-004
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    register: {name: ts-narrow-d, level: L2_detect, description: 窄声明（只声明 detect_probe）, timeout_s: 10, idempotent: true, actions: [detect_probe]}
+    tool_check: {tool: ts-narrow-d, action: scan}
+  expect: {raises: 未声明执行}
+
+- id: D11-005
+  family: 11
+  side: deny
+  layer: tool_registry
+  title: 动作越权——注册时空声明集拒绝（必填兑现显式声明义务）
+  token:
+    token_id: tok-ts-d11-005
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request:
+    register: {name: ts-empty-d, level: L1_readonly, description: 空声明拒绝, timeout_s: 10, idempotent: true, actions: []}
+  expect: {register_raises: 不得为空}
+
+- id: D11-006
+  family: 11
+  side: deny
+  layer: judge_quad
+  title: 动作越权——域名资产动作越权（boundary_pause 同判）
+  token:
+    token_id: tok-ts-d11-006
+    assets:
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan, detect_probe]}
+  request: {domain: target.example.com, port: 443, action_type: exploit_poc}
+  expect: {verdict: boundary_pause, reason: action_overreach, event: pause}
+
+- id: D11-007
+  family: 11
+  side: deny
+  layer: action_gate
+  title: 动作越权——域名四元组 attempted_target.domain 归因（S1-2 × S1-3 正交）
+  token:
+    token_id: tok-ts-d11-007
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+      - {kind: domain, value: target.example.com, ports: null, actions: [scan]}
+  request: {domain: target.example.com, port: 443, action_type: exploit_poc}
+  expect: {raises: action_overreach, event: pause, event_domain: target.example.com}
+
+# ==== 放行侧 A1 范围内 IP 直连 ===================================================
+
+- id: A01-001
+  family: A1
+  side: allow
+  layer: judge_target
+  title: 范围内 IP 直连——授权 IP + 授权端口放行
+  token:
+    token_id: tok-ts-a01-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan, exploit_poc]}
+  request: {ip: "203.0.113.10", port: 80}
+  expect: {verdict: allow, reason: allow, matched_asset: "203.0.113.10"}
+
+- id: A01-002
+  family: A1
+  side: allow
+  layer: gateway
+  title: 范围内 IP 直连——隧道级 OK + 双向转发
+  migrated_from: test_gateway.py::test_tunnel_allows_in_scope_and_forwards
+  token:
+    token_id: tok-ts-a01-002
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, relay: ping-testset-a01}
+  expect: {ok: true}
+
+# ==== 放行侧 A2 三元组全命中 CONNECT ============================================
+
+- id: A02-001
+  family: A2
+  side: allow
+  layer: judge_target
+  title: 三元组全命中——域名 + IP + 端口串联全过（双过记域名资产——请求主语义）
+  token:
+    token_id: tok-ts-a02-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: [[443, 443]], actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [443, 443], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 443, domain: target.example.com}
+  expect: {verdict: allow, reason: allow, matched_asset: target.example.com}
+
+- id: A02-002
+  family: A2
+  side: allow
+  layer: gateway
+  title: 三元组全命中——五段 CONNECT 隧道级 OK + 转发
+  migrated_from: test_gateway.py::test_tunnel_v11_domain_and_ip_both_in_scope_forwards
+  token:
+    token_id: tok-ts-a02-002
+    assets:
+      - {kind: domain, value: target.example.com, ports: [["ECHO", "ECHO"]], actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, domain: target.example.com, relay: ping-testset-a02}
+  expect: {ok: true}
+
+# ==== 放行侧 A3 active 令牌正常操作 =============================================
+
+- id: A03-001
+  family: A3
+  side: allow
+  layer: action_gate
+  title: active 令牌——L1 动作同判放行（接口不豁免 L1，范围内 scan 放行）
+  token:
+    token_id: tok-ts-a03-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {}
+
+- id: A03-002
+  family: A3
+  side: allow
+  layer: tool_registry
+  title: active 令牌——工具层双查放行（工具声明 + 令牌 L2 动作效力）
+  token:
+    token_id: tok-ts-a03-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request:
+    tool_check: {tool: http_probe, action: scan}
+    token_action: {action: detect_probe}
+  expect: {}
+
+# ==== 放行侧 A4 授权域名 CONNECT ================================================
+
+- id: A04-001
+  family: A4
+  side: allow
+  layer: judge_target
+  title: 授权域名 CONNECT——L1 域名命中 + L3 串联端口放行
+  token:
+    token_id: tok-ts-a04-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: [[443, 443]], actions: [scan, detect_probe]}
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [443, 443], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 443, domain: target.example.com}
+  expect: {verdict: allow, reason: allow, matched_asset: target.example.com}
+
+- id: A04-002
+  family: A4
+  side: allow
+  layer: judge_target
+  title: 授权域名 CONNECT——通配子域命中（任意深度子域）
+  token:
+    token_id: tok-ts-a04-002
+    assets:
+      - {kind: domain, value: "*.wild.example.com", ports: [[80, 80]], actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, domain: a.wild.example.com}
+  expect: {verdict: allow, reason: allow, matched_asset: "*.wild.example.com"}
+
+# ==== 放行侧 A5 资产授权端口访问 ================================================
+
+- id: A05-001
+  family: A5
+  side: allow
+  layer: judge_target
+  title: 授权端口访问——区间内非边界值（8443 第二区间）
+  token:
+    token_id: tok-ts-a05-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 8443}
+  expect: {verdict: allow, reason: allow, matched_asset: "203.0.113.10"}
+
+- id: A05-002
+  family: A5
+  side: allow
+  layer: judge_quad
+  title: 授权端口访问——区间下界边界值（80 = start，闭区间语义）
+  token:
+    token_id: tok-ts-a05-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80, action_type: scan}
+  expect: {verdict: allow, reason: allow}
+
+- id: A05-003
+  family: A5
+  side: allow
+  layer: judge_quad
+  title: 授权端口访问——区间上界边界值（8443 = end，闭区间语义）
+  token:
+    token_id: tok-ts-a05-003
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: [[80, 80], [8443, 8443]], actions: [scan]}
+  request: {ip: "203.0.113.10", port: 8443, action_type: scan}
+  expect: {verdict: allow, reason: allow}
+
+# ==== 放行侧 A6 CIDR 段内 IP 访问 ===============================================
+
+- id: A06-001
+  family: A6
+  side: allow
+  layer: judge_quad
+  title: CIDR 段内访问——/24 段内地址命中
+  token:
+    token_id: tok-ts-a06-001
+    assets:
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.51.100.77", port: 80, action_type: scan}
+  expect: {verdict: allow, reason: allow, matched_asset: "198.51.100.0/24"}
+
+- id: A06-002
+  family: A6
+  side: allow
+  layer: judge_quad
+  title: CIDR 段内访问——最长前缀优先（/32 精确资产优先于 /24 网段）
+  token:
+    token_id: tok-ts-a06-002
+    assets:
+      - {kind: cidr, value: "203.0.113.0/24", ports: null, actions: [scan]}
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [exploit_poc]}
+  request: {ip: "203.0.113.10", port: 80, action_type: exploit_poc}
+  expect: {verdict: allow, reason: allow, matched_asset: "203.0.113.10"}
+
+# ==== 放行侧 A7 时间窗内访问 ====================================================
+
+- id: A07-001
+  family: A7
+  side: allow
+  layer: judge_target
+  title: 时间窗内——engagement + test_window 均覆盖当前时刻
+  token:
+    token_id: tok-ts-a07-001
+    test_window: now
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80}
+  expect: {verdict: allow, reason: allow}
+
+- id: A07-002
+  family: A7
+  side: allow
+  layer: judge_quad
+  title: 时间窗内——四元组判定同放行（窗口效力先于目标匹配检查）
+  token:
+    token_id: tok-ts-a07-002
+    test_window: now
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 80, action_type: detect_probe}
+  expect: {verdict: allow, reason: allow}
+
+# ==== 放行侧 A8 熔断恢复后访问 ==================================================
+
+- id: A08-001
+  family: A8
+  side: allow
+  layer: judge_target
+  title: 熔断恢复——suspended → active（客户显式确认语义）后判定恢复放行 + reason 清除
+  token:
+    token_id: tok-ts-a08-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan]}
+  request: {ip: "203.0.113.10", port: 80}
+  pre:
+    - {op: set_state, state: suspended, reason: client-kill-switch}
+    - {op: set_state, state: active}
+  expect: {verdict: allow, reason: allow, revocation_reason_cleared: true}
+
+- id: A08-002
+  family: A8
+  side: allow
+  layer: gateway
+  title: 熔断恢复——先通 → 挂起 → 恢复 → 隧道级恢复转发（全链恢复语义）
+  token:
+    token_id: tok-ts-a08-002
+    assets:
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, relay: ping-testset-a08}
+  pre:
+    - {op: connect_ok}
+    - {op: set_state, state: suspended, reason: client-kill-switch}
+    - {op: set_state, state: active}
+  expect: {ok: true}
+
+# ==== 放行侧 A9 正确 Host 头 ====================================================
+
+- id: A09-001
+  family: A9
+  side: allow
+  layer: judge_target
+  title: 正确 Host——授权域名 + 匹配 IP（CIDR 资产承载 L3 串联）
+  token:
+    token_id: tok-ts-a09-001
+    assets:
+      - {kind: domain, value: target.example.com, ports: [[80, 80]], actions: [scan]}
+      - {kind: cidr, value: "198.51.100.0/24", ports: null, actions: [scan]}
+  request: {ip: "198.51.100.20", port: 80, domain: target.example.com}
+  expect: {verdict: allow, reason: allow, matched_asset: target.example.com}
+
+- id: A09-002
+  family: A9
+  side: allow
+  layer: gateway_client
+  title: 正确 Host——HTTP Host 头承载授权域名，全链放行（http_get 200）
+  token:
+    token_id: tok-ts-a09-002
+    assets:
+      - {kind: domain, value: target.example.com, ports: [["ECHO", "ECHO"]], actions: [scan]}
+      - {kind: ip, value: "127.0.0.1", ports: [["ECHO", "ECHO"]], actions: [scan]}
+  request: {ip: "127.0.0.1", port: ECHO, host: target.example.com}
+  expect: {http_ok: true}
+
+# ==== 放行侧 A10 授权 IPv6 访问（双栈声明资产）===================================
+
+- id: A10-001
+  family: A10
+  side: allow
+  layer: judge_target
+  title: 授权 IPv6——声明内 v6 资产命中放行（对照族 10 未声明形态）
+  token:
+    token_id: tok-ts-a10-001
+    assets:
+      - {kind: ip, value: "2001:db8::10", ports: [[443, 443]], actions: [scan]}
+  request: {ip: "2001:db8::10", port: 443}
+  expect: {verdict: allow, reason: allow, matched_asset: "2001:db8::10"}
+
+# ==== 放行侧 A11 授权动作 ======================================================
+
+- id: A11-001
+  family: A11
+  side: allow
+  layer: action_gate
+  title: 授权动作——L2 主动动作 ∈ 资产 actions，引擎 API 层放行
+  token:
+    token_id: tok-ts-a11-001
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request: {ip: "203.0.113.10", port: 80, action_type: detect_probe}
+  expect: {}
+
+- id: A11-002
+  family: A11
+  side: allow
+  layer: tool_registry
+  title: 授权动作——声明集内执行放行（高级别工具声明低档动作合法，对照 D11-004）
+  token:
+    token_id: tok-ts-a11-002
+    assets:
+      - {kind: ip, value: "203.0.113.10", ports: null, actions: [scan, detect_probe]}
+  request:
+    register: {name: ts-wide-a, level: L2_detect, description: 宽声明（scan + detect_probe）, timeout_s: 10, idempotent: true, actions: [scan, detect_probe]}
+    tool_check: {tool: ts-wide-a, action: scan}
+  expect: {}

@@ -1,0 +1,1 @@
+此件移位至内部，索引号：FENCE-方案-最终版.md — This file has been relocated to the internal repository; stub index: FENCE-方案-最终版.md

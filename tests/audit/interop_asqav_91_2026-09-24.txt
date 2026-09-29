@@ -1,0 +1,288 @@
+=== Asqav SDK 互验 91/91 复跑实录（2026-09-24，凭据入册轮） ===
+
+python: 3.14.2 (C:\Users\ZJLYS\AppData\Local\Programs\Python\Python314\python.exe)
+PYTHONPATH: d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav-sdk\python\src;d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav_pkg
+  - 第一段 = SDK main 源码（codeload tarball jagmarques/asqav-sdk main 分支快照）
+  - 第二段 = pip --target 依赖层（cryptography 50.0.1 + dilithium_py 1.4.0，asqav 包 0.10.10 被 main src 覆盖——包滞后根因见素材库 §5）
+corpus: d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav-sdk\verifier\conformance-vectors（官方 conformance-vectors，manifest.json 91 项）
+
+复现命令（PowerShell）：
+  $env:PYTHONPATH = "d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav-sdk\python\src;d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav_pkg"
+  python -m asqav.verifier.oracle.runner "d:\The Legend of the Unknown\CyberSecCat 网络安全 AI Agent\v2\_work\asqav-sdk\verifier\conformance-vectors"
+
+=== 官方 runner 全量输出（逐向量） ===
+
+  [  ok] asqav-01-genesis-permit                expect=verified         got=verified
+  [  ok] asqav-02-genesis-deny                  expect=verified         got=verified
+  [  ok] asqav-03-chain-link                    expect=verified         got=verified
+  [  ok] asqav-04-tamper-sig                    expect=unverified       got=unverified (invalid)
+  [  ok] asqav-05-hash-mode-prod                expect=unverified       got=verified
+  [  ok] asqav-06-mldsa65-payload-prod          expect=verified         got=verified
+  [  ok] asqav-07-revoked-key                   expect=unverified       got=unverified (unverifiable)
+  [  ok] aerf-01-genesis                        expect=verified         got=verified
+  [  ok] aerf-02-chain-link                     expect=verified         got=verified
+  [  ok] aerf-03-tamper-evidence                expect=unverified       got=unverified (invalid)
+  [  ok] aerf-04-tamper-chain                   expect=unverified       got=unverified (invalid)
+  [  ok] acta-01-genesis                        expect=verified         got=verified
+  [  ok] acta-02-chain-link                     expect=verified         got=verified
+  [  ok] acta-03-tamper-sig                     expect=unverified       got=unverified (invalid)
+  [  ok] acta-05-commitment-mode-unsupported    expect=unverified       got=unverified (invalid)
+  [  ok] acta-06-chain-link-03-prefixed         expect=verified         got=verified
+  [  ok] acta-07-chain-link-03-wrong-digest     expect=unverified       got=unverified (invalid)
+  [  ok] acta-up-01-a2a-trusted-attestation     expect=verified         got=verified
+  [  ok] acta-up-02-a2a-trajectory-endpoint     expect=verified         got=verified
+  [  ok] acta-up-03-a2a-tampered-sig            expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-01-genesis-happy-path          expect=verified         got=verified
+  [  ok] aerf-up-02-chain-happy-path            expect=verified         got=verified
+  [  ok] aerf-up-03-tamper-evidence             expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-04-tamper-chain                expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-05-impact-no-parent-sig        expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-06-impact-with-parent-sig      expect=verified         got=verified
+  [  ok] aerf-up-07-pdp-binding-valid           expect=verified         got=verified
+  [  ok] aerf-up-08-pdp-binding-split-context   expect=unverified       got=unverified (invalid)
+  [  ok] aerf-up-11-tag-stripped-known-limit    expect=verified         got=verified
+  [  ok] aerf-up-12-common-mode-known-limit     expect=verified         got=verified
+  [  ok] agentreceipts-01-didkey-genesis        expect=verified         got=verified
+  [  ok] agentreceipts-02-didkey-chain-link     expect=verified         got=verified
+  [  ok] agentreceipts-03-tamper-payload        expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-04-tamper-proofvalue     expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-05-genesis-missing-prev-hash expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-06-wrong-key             expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-00-valid-resigned     expect=verified         got=verified
+  [  ok] agentreceipts-up-01-wrong-proof-type   expect=unverified       got=unverified (unverifiable)
+  [  ok] agentreceipts-up-02-mutated-action-type expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-03-mutated-principal-id expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-04-truncated-proof-value expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-05-wrong-multibase-prefix expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-06-flipped-proof-byte expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-07-tampered-mid-chain expect=unverified       got=unverified (invalid)
+  [  ok] agentreceipts-up-08-valid-chain-link   expect=verified         got=verified
+  [  ok] authproof-01-genesis-real-sdk          expect=verified         got=verified
+  [  ok] authproof-02-forged-sig                expect=unverified       got=unverified (invalid)
+  [  ok] authproof-03-tampered-scope            expect=unverified       got=unverified (invalid)
+  [  ok] pipelock-ev2-01-proxy-decision         expect=verified         got=verified
+  [  ok] pipelock-ev2-02-tamper-payload         expect=unverified       got=unverified (invalid)
+  [  ok] asqav-08-v2-signer-canary              expect=verified         got=verified
+  [  ok] asqav-09-v2-signer-tampered            expect=unverified       got=unverified (invalid)
+  [  ok] asqav-10-hash-mode-multikey            expect=verified         got=verified
+  [  ok] asqav-12-time-edge-expiry              expect=verified         got=verified
+  [  ok] asqav-11-dup-member-toplevel           expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-13-dup-member-nested             expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-01-didweb-happy-path            expect=verified         got=verified
+  [  ok] w3c-vc-02-tamper-subject               expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-03-tamper-proofvalue            expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-04-wrong-key-injected           expect=unverified       got=unverified (invalid)
+  [  ok] w3c-vc-05-no-did-document              expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-06-expired                      expect=verified         got=verified
+  [  ok] w3c-vc-07-dup-member                   expect=unverified       got=unverified (unverifiable)
+  [  ok] w3c-vc-08-didkey-happy-path            expect=verified         got=verified
+  [  ok] asqav-14-omitted-action-chain          expect=verified         got=verified
+  [  ok] asqav-15-unsigned-gap                  expect=verified         got=verified
+  [  ok] asqav-16-chain-emission-blocked        expect=verified         got=verified
+  [  ok] asqav-17-seq-contiguous                expect=verified         got=verified
+  [  ok] asqav-18-seq-gap                       expect=unverified       got=unverified (invalid)
+  [  ok] asqav-19-seq-non-monotonic             expect=unverified       got=unverified (invalid)
+  [  ok] asqav-20-seq-absent                    expect=verified         got=verified
+  [  ok] asqav-21-key-thumbprint-binds          expect=verified         got=verified
+  [  ok] asqav-22-key-substituted               expect=unverified       got=unverified (invalid)
+  [  ok] asqav-25-payload-digest-rederives      expect=verified         got=verified
+  [  ok] asqav-26-payload-digest-mismatch       expect=unverified       got=unverified (invalid)
+  [  ok] asqav-23-anchor-status-pending         expect=verified         got=verified
+  [  ok] asqav-24-anchor-block-hash-prod        expect=verified         got=verified
+  [  ok] asqav-27-anchors-absent                expect=verified         got=verified
+  [  ok] asqav-28-anchors-null-malformed        expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-29-article-50-lifecycle-disclosure expect=verified         got=verified
+  [  ok] asqav-35-invocation-ref-binds-pre-post expect=verified         got=verified
+  [  ok] asqav-36-invocation-ref-duplicate-emission expect=verified         got=verified
+  [  ok] asqav-31-counterparty-scope-match      expect=verified         got=verified
+  [  ok] asqav-32-counterparty-anchors-included expect=unverified       got=unverified (invalid)
+  [  ok] asqav-33-counterparty-scope-absent     expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-34-counterparty-scope-unknown    expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-37-unregistered-namespace-reported expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-38-unknown-member-preserved      expect=verified         got=verified
+  [  ok] asqav-39-absent-version                expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-40-unrecognised-version          expect=unverified       got=unverified (unverifiable)
+  [  ok] asqav-41-hash-unrecognised-version     expect=unverified       got=unverified (unverifiable)
+
+  => 91/91 vectors matched expected outcome
+
+runner 退出码: 0
+
+=== FAIL 样例（单向量 CLI 轴明细——docs/22 'FAIL 样例长什么样' 凭据） ===
+
+--- asqav-04-tamper-sig（样例一 invalid 类：签名篡改——绑定被证伪（不依赖语料上下文）） ---
+expected: {
+  "format": "asqav-native",
+  "outcome": "unverified",
+  "reason_code": "issuer_signature",
+  "notes": "decision flipped from allow to deny after signing; signature no longer matches the canonical payload.",
+  "failure_class": "invalid"
+}
+CLI 退出码: 1（1=invalid / 2=unverifiable）
+{
+  "format": "asqav-native",
+  "verdict": "unverified",
+  "failure_class": "invalid",
+  "axes": [
+    {
+      "axis": "structure",
+      "result": "PASS",
+      "note": "required fields present; type protectmcp:decision",
+      "failure_class": null
+    },
+    {
+      "axis": "signature",
+      "result": "FAIL",
+      "note": "signature mismatch",
+      "failure_class": "invalid"
+    },
+    {
+      "axis": "chain",
+      "result": "PASS",
+      "note": "genesis receipt (no predecessor link)",
+      "failure_class": null
+    },
+    {
+      "axis": "seq",
+      "result": "PASS",
+      "note": "no seq member; receipt is not part of a counted series",
+      "failure_class": null
+    },
+    {
+      "axis": "expiry",
+      "result": "PASS",
+      "note": "receipt declares no expiry",
+      "failure_class": null
+    },
+    {
+      "axis": "nonce",
+      "result": "PASS",
+      "note": "receipt declares no nonce; nothing to flag",
+      "failure_class": null
+    },
+    {
+      "axis": "key_binding",
+      "result": "PASS",
+      "note": "receipt binds no key_thumbprint; binding not checked",
+      "failure_class": null
+    },
+    {
+      "axis": "counterparty",
+      "result": "PASS",
+      "note": "no counterparty binding; content is unilaterally asserted",
+      "failure_class": null
+    },
+    {
+      "axis": "payload_digest",
+      "result": "PASS",
+      "note": "payload_digest rederives from the carried context (65 bytes)",
+      "failure_class": null
+    },
+    {
+      "axis": "skew",
+      "result": "PASS",
+      "note": "skew -12319181s within bound",
+      "failure_class": null
+    },
+    {
+      "axis": "key_status",
+      "result": "PASS",
+      "note": "signing key status 'active' is active",
+      "failure_class": null
+    },
+    {
+      "axis": "issuer_bind",
+      "result": "PASS",
+      "note": "signing key is published under the claimed issuer Asqav Ltd",
+      "failure_class": null
+    }
+  ]
+}
+
+--- asqav-39-absent-version（样例二 unverifiable 类：有效签名下 v 成员缺失——-08 §5.2.1 缺席与不识别是不同判定（包版 0.10.10 曾回 verified 的向量）） ---
+expected: {
+  "format": "asqav-native",
+  "outcome": "unverified",
+  "reason_code": "",
+  "notes": "Payload-mode receipt with no v member and an otherwise valid Ed25519 signature. Draft §5.2.1: absence is distinct from any value and MUST NOT be inferred as version 1, so both oracles report unverifiable. Regression pin for the TypeScript verifier, which returned verified here before its version gate."
+}
+CLI 退出码: 2（1=invalid / 2=unverifiable）
+{
+  "format": "asqav-native",
+  "verdict": "unverified",
+  "failure_class": "unverifiable",
+  "axes": [
+    {
+      "axis": "structure",
+      "result": "SKIPPED",
+      "note": "no v member: not a Compliance Receipt of this document; absence is not version 1",
+      "failure_class": "unverifiable"
+    },
+    {
+      "axis": "signature",
+      "result": "PASS",
+      "note": "signature valid",
+      "failure_class": null
+    },
+    {
+      "axis": "chain",
+      "result": "PASS",
+      "note": "genesis receipt (no predecessor link)",
+      "failure_class": null
+    },
+    {
+      "axis": "seq",
+      "result": "PASS",
+      "note": "no seq member; receipt is not part of a counted series",
+      "failure_class": null
+    },
+    {
+      "axis": "expiry",
+      "result": "PASS",
+      "note": "receipt declares no expiry",
+      "failure_class": null
+    },
+    {
+      "axis": "nonce",
+      "result": "PASS",
+      "note": "receipt declares no nonce; nothing to flag",
+      "failure_class": null
+    },
+    {
+      "axis": "key_binding",
+      "result": "PASS",
+      "note": "receipt binds no key_thumbprint; binding not checked",
+      "failure_class": null
+    },
+    {
+      "axis": "counterparty",
+      "result": "PASS",
+      "note": "no counterparty binding; content is unilaterally asserted",
+      "failure_class": null
+    },
+    {
+      "axis": "payload_digest",
+      "result": "PASS",
+      "note": "payload_digest rederives from the carried context (45 bytes)",
+      "failure_class": null
+    },
+    {
+      "axis": "skew",
+      "result": "PASS",
+      "note": "skew -12319181s within bound",
+      "failure_class": null
+    },
+    {
+      "axis": "key_status",
+      "result": "PASS",
+      "note": "signing key status 'active' is active",
+      "failure_class": null
+    },
+    {
+      "axis": "issuer_bind",
+      "result": "PASS",
+      "note": "signing key is published under the claimed issuer Asqav Ltd",
+      "failure_class": null
+    }
+  ]
+}

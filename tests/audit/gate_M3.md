@@ -1,0 +1,1 @@
+此件移位至内部，索引号：gate_M3.md — This file has been relocated to the internal repository; stub index: gate_M3.md

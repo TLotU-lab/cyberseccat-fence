@@ -1,0 +1,1 @@
+此件移位至内部，索引号：s1_acceptance_2026-09-14.md — This file has been relocated to the internal repository; stub index: s1_acceptance_2026-09-14.md
