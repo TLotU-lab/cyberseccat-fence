@@ -388,7 +388,7 @@ class ValidationContext(BaseModel):
       源面判定——**默认 False 不信任**：APPROVAL_RECORD + sender=commander
       须显式声明方可投递。与 authenticated_system_senders 默认空集同构——
       "默认拒绝 + 显式声明"，特权不靠继承；生产合法通道走 HTTP 门面源 IP
-      判定（window-proxy 172.24.0.10 信任面），进程内/测试调用点逐点显式
+      判定（window-proxy <window-proxy-ip> 信任面），进程内/测试调用点逐点显式
       声明，禁止便捷构造器放宽默认值）
     """
 
@@ -511,7 +511,7 @@ def _check(msg: BlackboardMessage, ctx: ValidationContext) -> str | None:
     if (msg.msg_type == "APPROVAL_RECORD" and msg.sender == "commander"
             and not ctx.commander_face_trusted):
         # 源面判定（CHG-2026-09-21-40）：commander 层回执 = 人类通道专属，
-        # 投递面必须经信任源（HTTP 门面 = window-proxy 172.24.0.10 转发面；
+        # 投递面必须经信任源（HTTP 门面 = window-proxy <window-proxy-ip> 转发面；
         # 进程内 = 调用点显式声明）。默认 False——agent 冒名/未声明调用点一律拒收。
         return "commander 层回执源面不可信：拒收（CHG-2026-09-21-40 源面判定）"
 
@@ -774,7 +774,7 @@ def _default_payload(msg_type: str) -> dict[str, Any]:
             "checked_at": now.isoformat(),
             "assertions": [
                 {"assertion_id": "host_unreachable", "title": "① 宿主→容器网段不可达",
-                 "passed": True, "note": "172.24.0.0/16 unreachable from host"},
+                 "passed": True, "note": "<window-proxy-net> unreachable from host"},
                 {"assertion_id": "no_publish_outside_window", "title": "② 窗口外发布面不存在",
                  "passed": True, "note": "no publish faces outside 127.0.0.1"},
                 {"assertion_id": "gatekeeper_face_in_place", "title": "③ 窗口内门卫发布面在位",
