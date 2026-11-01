@@ -5,7 +5,7 @@
 > **CyberSecCat Fence — the scope-enforcement evidence layer of CyberSecCat, an autonomous multi-agent penetration-testing system. Independently verifiable, requires zero trust in the operator.**
 >
 > **What:** a dual-mode evidence-bundle verifier (Ed25519 receipt signatures, hash chains, OpenTimestamps anchoring), the authorization-contract data model, an 87-case (v1.0) + 25-case (v1.1) scope-enforcement test set, and 91-vector interoperability records with an external reference implementation.
-> **Verify it yourself:** `pip install pydantic cryptography`, then run `python -m fence.verify_bundle samples/audit-pack.json --mode two` — fully local: no network, no accounts, no cooperation from the operator required.
+> **Verify it yourself:** `pip install pydantic cryptography`, then run `python samples/generate_demo_pack.py` and `python -m fence.verify_bundle samples/audit-pack.json --mode two` — fully local: no network, no accounts, no cooperation from the operator required.
 > **Claims:** every claim in this README maps to an in-repo artifact you can check — see the claim table below.
 > **License:** Apache 2.0. The judgment logic and agent runtime are intentionally **not** published — see the boundary statement below.
 
@@ -61,17 +61,24 @@ No network, no accounts, no sign-up — the entire verification runs locally.
 
 ## Quick Start: Dual-Mode Independent Verification
 
-The following commands work on any evidence-bundle JSON. This repo ships a **SYNTHETIC sample** (generated locally by the public packager, never touching the network): `samples/audit-pack.json`. Expected verdicts: mode two → **WARN** (13 checks passed, 0 failed, 0 deferred; the sole WARN is the honest downgrade of the pending anchor — PASS is the post-W5 upgrade path); mode one → **PARTIAL** (4 deferred, never masquerading as PASS). See `samples/README.md`.
+The following commands work on any evidence-bundle JSON. For the shipped demo, step one is to generate a fresh **SYNTHETIC sample** (one command, a few seconds, never touching the network — the public packager is itself part of the demo):
 
 ```bash
-# Mode two (default): structure + hash chains + per-receipt Ed25519 signatures
-# + head-assertion signature + manifest signature
+# Step 1: generate the demo sample locally (timestamps = your "now")
+python samples/generate_demo_pack.py
+
+# Step 2, mode two (default): structure + hash chains + per-receipt Ed25519
+# signatures + head-assertion signature + manifest signature
 python -m fence.verify_bundle samples/audit-pack.json --mode two
 
-# Mode one: no signature verification — structure + chains + anchor structure
-# checks only; verdict ceiling is PARTIAL
+# Step 2, mode one: no signature verification — structure + chains + anchor
+# structure checks only; verdict ceiling is PARTIAL
 python -m fence.verify_bundle samples/audit-pack.json --mode one
 ```
+
+Expected verdicts for a freshly generated pack: mode two → **WARN** (13 checks passed, 0 failed, 0 deferred; the sole WARN is the honest downgrade of the pending anchor — PASS is the post-W5 upgrade path); mode one → **PARTIAL** (4 deferred, never masquerading as PASS). See `samples/README.md`.
+
+**Aging note (by design, not a bug):** the repo also ships a pre-generated `samples/audit-pack.json` for convenience. Its pending anchor is a synthetic prop that never gets confirmed on-chain, so once it is more than 7 days old (the `-08` §5.4 pending bound), the verifier correctly reports **FAIL** on `anchor_pending_bound` — a live demonstration of "failures are not disguised", not a malfunction. The pack's age is recorded in its `synthetic.generated_at` field; rerun step 1 at any time to get a fresh WARN/PARTIAL.
 
 **Dual-mode semantics** (honesty first):
 

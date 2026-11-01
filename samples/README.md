@@ -32,9 +32,11 @@ python -m fence.verify_bundle samples/audit-pack.json --mode one
 
 Expected verdict **PARTIAL** (exit code 1): 4 checks deferred (the 3 signature axes + anchor cryptography) — it does not masquerade as PASS.
 
-## 4. Why WARN, Not PASS (the anchor's three states)
+**These expected verdicts hold for a freshly generated pack.** The repo's pre-generated `audit-pack.json` is a snapshot: its pending anchor is a synthetic prop that never gets confirmed on-chain, so once it is more than 7 days old the verifier correctly reports **FAIL** on `anchor_pending_bound` (per `-08` §5.4). The pack's age is recorded in its `synthetic.generated_at` field; rerun the generator (§2) at any time for a fresh pack.
 
-- **Pending anchor** (this sample): within the 7-day bound → **WARN** — not a failure; it honestly records that the external Bitcoin attestation is not yet in place;
+## 4. Why WARN, Not PASS (the anchor's states)
+
+- **Pending anchor** (this sample): within the 7-day bound → **WARN** — not a failure; it honestly records that the external Bitcoin attestation is not yet in place; beyond the 7-day bound → **FAIL** on `anchor_pending_bound` (a synthetic anchor that never gets confirmed must not pass as fresh — same rule, same enforcement);
 - **Anchored anchor**: `anchor_crypto_reverify` is counted as deferred (the opentimestamps library is not included in the dependency graph) → **PARTIAL**;
 - **PASS = the post-W5 upgrade path**: requires an anchored anchor + the opentimestamps library + a passing cryptographic re-verification — under the current dependency shape this is unreachable by design (the design is registered in `tests/test_ch43_verify.py`).
 

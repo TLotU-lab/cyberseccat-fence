@@ -5,7 +5,7 @@
 > **CyberSecCat Fence — the scope-enforcement evidence layer of CyberSecCat, an autonomous multi-agent penetration-testing system. Independently verifiable, requires zero trust in the operator.**
 >
 > **What:** a dual-mode evidence-bundle verifier (Ed25519 receipt signatures, hash chains, OpenTimestamps anchoring), the authorization-contract data model, an 87-case (v1.0) + 25-case (v1.1) scope-enforcement test set, and 91-vector interoperability records with an external reference implementation.
-> **Verify it yourself:** `pip install pydantic cryptography`, then run `python -m fence.verify_bundle samples/audit-pack.json --mode two` — fully local: no network, no accounts, no cooperation from the operator required.
+> **Verify it yourself:** `pip install pydantic cryptography`, then run `python samples/generate_demo_pack.py` and `python -m fence.verify_bundle samples/audit-pack.json --mode two` — fully local: no network, no accounts, no cooperation from the operator required.
 > **Claims:** every claim in this README maps to an in-repo artifact you can check — see the claim table below.
 > **License:** Apache 2.0. The judgment logic and agent runtime are intentionally **not** published — see the boundary statement (开源边界声明).
 
@@ -61,15 +61,22 @@ pip install pydantic cryptography
 
 ## 快速开始：双模式独立验证
 
-对任一证据束 JSON 可执行以下命令。本仓库随附 **SYNTHETIC 合成样本**（公开组包器本地生成，全程不触网）：`samples/audit-pack.json`。预期判定：模式二 **WARN**（13 项全过、0 失败、0 deferred；唯一 WARN 为 pending 锚如实降级——PASS 为 W5 后升级路径）；模式一 **PARTIAL**（4 项 deferred，不冒充 PASS）。详见 `samples/README.md`。
+对任一证据束 JSON 可执行以下命令。演示的第一步是现场生成一份新鲜的 **SYNTHETIC 合成样本**（一条命令、几秒钟、全程不触网——公开组包器本身就是演示的一部分）：
 
 ```bash
-# 模式二（默认）：结构 + 哈希链 + 逐条 Ed25519 签名 + 头断言签名 + manifest 签名
+# 第一步：本地生成演示样本（时间戳 = 你的"现在"）
+python samples/generate_demo_pack.py
+
+# 第二步·模式二（默认）：结构 + 哈希链 + 逐条 Ed25519 签名 + 头断言签名 + manifest 签名
 python -m fence.verify_bundle samples/audit-pack.json --mode two
 
-# 模式一：不验签（无验签语义），执行结构 + 链 + 锚结构校验——判定上限 PARTIAL
+# 第二步·模式一：不验签（无验签语义），执行结构 + 链 + 锚结构校验——判定上限 PARTIAL
 python -m fence.verify_bundle samples/audit-pack.json --mode one
 ```
+
+新生成样本的预期判定：模式二 **WARN**（13 项全过、0 失败、0 deferred；唯一 WARN 为 pending 锚如实降级——PASS 为 W5 后升级路径）；模式一 **PARTIAL**（4 项 deferred，不冒充 PASS）。详见 `samples/README.md`。
+
+**时效说明（设计内，非缺陷）**：仓库另随附一份预生成件 `samples/audit-pack.json` 以便直接上手。其 pending 锚是永不上链的合成道具，超过 7 天（`-08` §5.4 pending bound）后，验证器会在 `anchor_pending_bound` 轴正确报 **FAIL**——这是"失败不伪装"主张的活演示，不是故障。样例年龄见其 `synthetic.generated_at` 字段；随时重跑第一步即可得到新鲜的 WARN/PARTIAL。
 
 **双模式语义**（诚实优先）：
 

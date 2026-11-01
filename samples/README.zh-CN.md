@@ -32,9 +32,11 @@ python -m fence.verify_bundle samples/audit-pack.json --mode one
 
 判定 **PARTIAL**（退出码 1）：4 项 deferred（3 签名轴 + 锚密码学），不冒充 PASS。
 
-## 4. 为什么是 WARN，不是 PASS（锚三态）
+**上述预期判定针对新生成的样本包成立。** 仓库预生成的 `audit-pack.json` 是一份快照：其 pending 锚是永不上链的合成道具，超过 7 天后验证器会在 `anchor_pending_bound` 轴正确报 **FAIL**（`-08` §5.4）。样例年龄见其 `synthetic.generated_at` 字段；随时重跑生成命令（§2）即得新鲜样本。
 
-- **pending 锚**（本样本）：未超 7 天 bound → **WARN**——非失败，如实登记外部 Bitcoin attestation 尚未就位；
+## 4. 为什么是 WARN，不是 PASS（锚状态）
+
+- **pending 锚**（本样本）：未超 7 天 bound → **WARN**——非失败，如实登记外部 Bitcoin attestation 尚未就位；超 7 天 bound → `anchor_pending_bound` 轴 **FAIL**（永不上链的合成锚不得冒充新鲜——同一规则，同一执法）；
 - **anchored 锚**：`anchor_crypto_reverify` 计 deferred（opentimestamps 库未引入）→ **PARTIAL**；
 - **PASS = W5 后升级路径**：需 anchored 锚 + opentimestamps 库 + 密码学重验通过——当前依赖形态下设计性不可达（设计登记在 `tests/test_ch43_verify.py`）。
 
