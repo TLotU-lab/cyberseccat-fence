@@ -1,0 +1,68 @@
+$ python -m fence.verify_bundle evidence/tampered-truncated.json --mode two
+# run at: 2026-11-30T00:22:47.365014+00:00
+# expected verdict exit code: 2
+
+{
+  "verdict": "FAIL",
+  "wire_verdict": "unverified",
+  "failure_class": "invalid",
+  "hash_algo": "sha256",
+  "checks_passed": [
+    "bundle_structure",
+    "scope_declarations",
+    "chain_linkage_sahu",
+    "inner_legacy_chain",
+    "anchor_structure",
+    "anchor_pending_bound",
+    "key_id_consistency",
+    "timestamp_skew",
+    "receipt_signatures",
+    "head_assertion_signature",
+    "bundle_manifest_signature"
+  ],
+  "checks_failed": [
+    {
+      "check": "head_assertion_recompute",
+      "reason": "消息数不匹配：断言 3，实际 2（截断/追加检出）",
+      "location": "head_assertion.blackboard.message_count"
+    },
+    {
+      "check": "bundle_manifest_digest",
+      "reason": "bundle_digest 不匹配：manifest fa6ae22176612de4…，重算 185ade550240a945…（core 被篡改）",
+      "location": "manifest.bundle_digest"
+    }
+  ],
+  "checks_deferred_no_dep": [],
+  "checks_warned": [
+    {
+      "check": "anchor_pending_bound",
+      "reason": "锚 pending（未超 7 天 bound，位 [0]）——外部 Bitcoin attestation 尚未就位，如实降级 WARN"
+    }
+  ],
+  "axes": {
+    "chain_linkage_valid": true,
+    "inner_chain_valid": true,
+    "head_recompute_valid": false,
+    "manifest_digest_valid": false,
+    "anchor_structure_valid": true,
+    "anchor_pending_bound_ok": true,
+    "key_consistency_valid": true,
+    "timestamp_skew_ok": true,
+    "receipt_signature_valid": true,
+    "head_signature_valid": true,
+    "bundle_signature_valid": true,
+    "anchor_crypto_valid": false
+  },
+  "not_applicable": {
+    "expires_at_replay": "本实现载荷无 expires_at 字段（-08 §5.8 扩展不适用）",
+    "external_registry_crosscheck": "-08 §10.3 可选项；本实现无 issuer_id 外部注册表形态",
+    "anchor_rfc3161": "本实现未接入 RFC 3161 TSA（OTS 单锚形态）"
+  },
+  "counts": {
+    "receipts": 2,
+    "messages": 2,
+    "anchors": 1
+  }
+}
+
+# exit code: 2

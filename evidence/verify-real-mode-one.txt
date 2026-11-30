@@ -1,0 +1,73 @@
+$ python -m fence.verify_bundle evidence/head-assertion-bundle.json --mode one
+# run at: 2026-11-30T00:22:45.271824+00:00
+# expected verdict exit code: 1
+
+{
+  "verdict": "PARTIAL",
+  "wire_verdict": "unverified",
+  "failure_class": "unverifiable",
+  "hash_algo": "sha256",
+  "checks_passed": [
+    "bundle_structure",
+    "scope_declarations",
+    "chain_linkage_sahu",
+    "inner_legacy_chain",
+    "head_assertion_recompute",
+    "bundle_manifest_digest",
+    "anchor_structure",
+    "anchor_pending_bound",
+    "key_id_consistency",
+    "timestamp_skew"
+  ],
+  "checks_failed": [],
+  "checks_deferred_no_dep": [
+    {
+      "check": "receipt_signatures",
+      "reason": "模式一（零依赖气隙形态）——未执行签名验证"
+    },
+    {
+      "check": "head_assertion_signature",
+      "reason": "模式一（零依赖气隙形态）——未执行签名验证"
+    },
+    {
+      "check": "bundle_manifest_signature",
+      "reason": "模式一（零依赖气隙形态）——未执行签名验证"
+    },
+    {
+      "check": "anchor_crypto_reverify",
+      "reason": "模式一；且 opentimestamps 库未引入（结构校验为限）"
+    }
+  ],
+  "checks_warned": [
+    {
+      "check": "anchor_pending_bound",
+      "reason": "锚 pending（未超 7 天 bound，位 [0]）——外部 Bitcoin attestation 尚未就位，如实降级 WARN"
+    }
+  ],
+  "axes": {
+    "chain_linkage_valid": true,
+    "inner_chain_valid": true,
+    "head_recompute_valid": true,
+    "manifest_digest_valid": true,
+    "anchor_structure_valid": true,
+    "anchor_pending_bound_ok": true,
+    "key_consistency_valid": true,
+    "timestamp_skew_ok": true,
+    "receipt_signature_valid": null,
+    "head_signature_valid": null,
+    "bundle_signature_valid": null,
+    "anchor_crypto_valid": null
+  },
+  "not_applicable": {
+    "expires_at_replay": "本实现载荷无 expires_at 字段（-08 §5.8 扩展不适用）",
+    "external_registry_crosscheck": "-08 §10.3 可选项；本实现无 issuer_id 外部注册表形态",
+    "anchor_rfc3161": "本实现未接入 RFC 3161 TSA（OTS 单锚形态）"
+  },
+  "counts": {
+    "receipts": 3,
+    "messages": 3,
+    "anchors": 1
+  }
+}
+
+# exit code: 1
